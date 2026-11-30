@@ -1,81 +1,88 @@
-# Recipe Collector
+# Recipe Collector — Midnight Kitchen
 
-Recipe Collector is a clean, responsive recipe library for keeping the dishes you love close at hand. Browse a small starter cookbook, add your own recipes, and find them later by name or category. Your collection is stored in your browser, so it remains there between visits without an account or server.
-
-## Objectives
-
-- Make it simple to collect and revisit favourite recipes.
-- Keep each recipe's ingredients, method, category, timings, and optional photo together.
-- Provide a responsive, approachable experience on desktop and mobile.
-- Persist a personal collection locally in the browser.
+A dark, editorial digital cookbook for saving recipes worth remembering. Midnight Kitchen pairs a cinematic recipe gallery with practical tools for organizing, cooking, and sharing a personal collection.
 
 ## Features
 
-- Dashboard with total recipe count and visually rich recipe cards.
-- Four starter recipes on first launch.
-- Add and edit recipes with required-field and time validation.
-- Delete recipes with a confirmation prompt.
-- View full ingredients and cooking instructions.
-- Mark recipes as favourites from their cards and revisit them in a dedicated favourites section.
-- Search by recipe name and filter by category.
-- Focus recipe search with `Ctrl+K` (Windows/Linux) or `⌘K` (macOS).
-- Browser LocalStorage persistence across reloads and browser restarts.
-- Responsive layouts, empty states, keyboard-dismissable dialogs, and image fallbacks.
+- Midnight Kitchen dashboard with a featured recipe, recent additions, and live collection counts.
+- Eight starter recipes, each with a photo, ingredients, method, tags, timing, servings, and difficulty.
+- Create, edit, view, print, favourite, and delete recipes.
+- Search across recipe titles, descriptions, categories, tags, and ingredients.
+- Combined category, difficulty, and cooking-time filters; sort by newest, name, or total time; grid and list layouts.
+- Personal collections with create, rename, delete, and recipe membership controls.
+- Category browser and dedicated favourites page.
+- Ingredient and cooking checklists, scalable ingredient quantities, and responsive print layout.
+- JSON export/import, theme preference, clear data, and sample reset.
+- LocalStorage persistence by default. Optional Supabase anonymous auth, database sync, and image uploads.
 
-## Technologies
+## Requirements
 
-- React 18
-- Vite 6
-- JavaScript (ES modules)
-- HTML5 and CSS3
-- Browser LocalStorage
+- Node.js 18 or newer
+- npm
 
-## Installation
+## Install and run
 
-Install [Node.js](https://nodejs.org/) (Node 18 or newer is recommended), then open a terminal in this project folder and install dependencies:
+From this directory:
 
 ```bash
 npm install
-```
-
-## Run the application
-
-Start the local development server:
-
-```bash
 npm run dev
 ```
 
-Open the local URL printed by Vite (usually `http://localhost:5173`). To create and preview a production build:
+Open the local URL printed by Vite. Verify types and build a production bundle with:
 
 ```bash
+npm run typecheck
 npm run build
 npm run preview
 ```
 
-Recipes are saved in LocalStorage under the `recipe-collector-recipes` key for the current browser and origin. Clearing browser site data removes that collection.
+## Storage modes
+
+### LocalStorage (default)
+
+If Supabase credentials are not configured, the app stores the complete cookbook in browser LocalStorage. The eight starter recipes are added the first time the app opens. Data remains on that browser and origin; use **Settings → Export JSON** to make a portable backup.
+
+Uploaded images are stored as data URLs in this mode and are limited to 2 MB to reduce LocalStorage quota errors. Use image URLs if you want to keep the browser storage footprint small. Supabase image uploads support files up to 5 MB.
+
+### Supabase (optional)
+
+1. Create a Supabase project and enable **Anonymous Sign-Ins** under Authentication settings.
+2. Run [`supabase/schema.sql`](./supabase/schema.sql) in the Supabase SQL editor. It creates a row-per-user JSONB cookbook table with row-level security and a public recipe-image bucket restricted to authenticated uploads under each user's folder.
+3. Copy `.env.example` to `.env.local` and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` from the project's API settings.
+4. Restart the Vite server.
+
+The Supabase anon/publishable key is intended for browser use and protected by RLS; never put a service-role key in a `VITE_` variable. The app creates an anonymous Supabase session when needed. Clearing browser site data can remove that anonymous session and make its account inaccessible, so export a JSON backup before clearing site data. Supabase mode requires network access and a configured project; without credentials the app remains fully usable in LocalStorage mode.
 
 ## Project structure
 
 ```text
-RecipeCollector/
-├── index.html          # Vite HTML entry point and page metadata
-├── package.json        # Dependencies and development/build scripts
-├── README.md           # Project documentation
-└── src/
-    ├── App.jsx         # Dashboard, reusable UI components, and recipe workflows
-    ├── main.jsx        # React application entry point
-    └── styles.css      # Theme, layout, responsive styles, and dialogs
+src/
+  components/RecipeCard.tsx   Reusable recipe cards and actions
+  components/RecipeForm.tsx   Validated recipe editor and image upload
+  data/sampleRecipes.ts       Eight starter recipes
+  hooks/useCookbook.ts        Cookbook state and persistence actions
+  services/storage.ts         LocalStorage/Supabase storage abstraction
+  types.ts                    Shared TypeScript domain types
+  App.tsx                     Routes, page layouts, and recipe workflows
+  main.tsx                    React entry point
+  styles.css                  Midnight Kitchen design system and responsive layouts
+supabase/schema.sql           Database, RLS, and image-bucket setup
 ```
+
+## Technology
+
+React 18, TypeScript, Vite, Tailwind CSS, React Router, Framer Motion, Lucide React, Supabase JS, and browser LocalStorage.
 
 ## Screenshots
 
-Screenshots can be added here after running the application:
+- **Dashboard:** _Screenshot placeholder — add a current dashboard capture here._
+- **Recipe collection:** _Screenshot placeholder — add the collection gallery capture here._
+- **Recipe details:** _Screenshot placeholder — add a recipe detail capture here._
 
-| Dashboard | Recipe details |
-| --- | --- |
-| ![Dashboard screenshot placeholder](screenshots/dashboard.png) | ![Recipe details screenshot placeholder](screenshots/recipe-details.png) |
+## Future improvements
 
-| Add or edit recipe |
-| --- |
-| ![Add recipe screenshot placeholder](screenshots/add-recipe.png) |
+- Add custom recipe categories and richer category management.
+- Add optional cloud sync accounts and shared cookbooks.
+- Add meal planning and a weekly shopping list.
+- Add automated accessibility and browser interaction tests.
