@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { INITIAL_SNAPSHOT } from "../data/sampleRecipes";
+import { normalizeSnapshot } from "../services/storage";
 import { storage } from "../services/storage";
-import type { ApplicationSettings, Collection, CookbookSnapshot, Recipe } from "../types";
+import { CATEGORIES, type ApplicationSettings, type Collection, type CustomCategory, type CookbookSnapshot, type Recipe } from "../types";
 
 export function useCookbook() {
   const [snapshot, setSnapshot] = useState<CookbookSnapshot>(INITIAL_SNAPSHOT);
@@ -84,11 +85,56 @@ export function useCookbook() {
     commit({ ...snapshot, collections: snapshot.collections.filter((item) => item.id !== id) })
   ), [commit, snapshot]);
 
+  const saveCategory = useCallback(async (category: CustomCategory) => {
+    const categories = snapshot.customCategories ?? [];
+    const name = category.name.trim();
+    if (!name) {
+      setError("A category name is required.");
+      return false;
+    }
+    const duplicate = ["All", "Any", ...CATEGORIES, ...categories.filter((item) => item.id !== category.id).map((item) => item.name)]
+      .some((item) => item.toLowerCase() === name.toLowerCase());
+    if (duplicate) {
+      setError(`A category named “${name}” already exists.`);
+      return false;
+    }
+    const existingCategory = categories.find((item) => item.id === category.id);
+    const savedCategory = { ...category, name };
+    const next: CookbookSnapshot = {
+      ...snapshot,
+      customCategories: categories.some((item) => item.id === category.id)
+        ? categories.map((item) => item.id === category.id ? savedCategory : item)
+        : [...categories, savedCategory],
+      recipes: snapshot.recipes.map((recipe) => existingCategory && recipe.category === existingCategory.name && name !== existingCategory.name
+        ? { ...recipe, category: name, updatedAt: new Date().toISOString() }
+        : recipe),
+    };
+    return commit(next);
+  }, [commit, snapshot]);
+
+  const deleteCategory = useCallback(async (id: string) => {
+    const categories = snapshot.customCategories ?? [];
+    const category = categories.find((item) => item.id === id);
+    if (!category) {
+      setError("That category is no longer available.");
+      return false;
+    }
+    const updatedAt = new Date().toISOString();
+    const next: CookbookSnapshot = {
+      ...snapshot,
+      customCategories: categories.filter((item) => item.id !== id),
+      recipes: snapshot.recipes.map((recipe) => recipe.category === category.name
+        ? { ...recipe, category: "Dinner", updatedAt }
+        : recipe),
+    };
+    return commit(next);
+  }, [commit, snapshot]);
+
   const updateSettings = useCallback(async (settings: ApplicationSettings) => (
     commit({ ...snapshot, settings })
   ), [commit, snapshot]);
 
-  const replaceSnapshot = useCallback(async (next: CookbookSnapshot) => commit(next), [commit]);
+  const replaceSnapshot = useCallback(async (next: CookbookSnapshot) => commit(normalizeSnapshot(next)), [commit]);
   const reset = useCallback(async () => commit(INITIAL_SNAPSHOT), [commit]);
 
   return {
@@ -101,6 +147,8 @@ export function useCookbook() {
     toggleFavorite,
     saveCollection,
     deleteCollection,
+    saveCategory,
+    deleteCategory,
     updateSettings,
     replaceSnapshot,
     reset,

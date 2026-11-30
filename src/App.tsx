@@ -12,9 +12,9 @@ import RecipeCard from "./components/RecipeCard";
 import RecipeForm from "./components/RecipeForm";
 import { useCookbook } from "./hooks/useCookbook";
 import { isSnapshot } from "./services/storage";
-import { CATEGORIES, type ApplicationSettings, type Category, type Collection, type CookbookSnapshot, type Recipe } from "./types";
+import { CATEGORIES, type ApplicationSettings, type BuiltInCategory, type Category, type Collection, type CustomCategory, type CookbookSnapshot, type Recipe } from "./types";
 
-const categoryPhotos: Record<Category, string> = {
+const categoryPhotos: Record<BuiltInCategory, string> = {
   Breakfast: "photo-1533089860892-a7c6f0a88666",
   Lunch: "photo-1547592180-85f173990554",
   Dinner: "photo-1473093295043-cdd812d0e601",
@@ -22,7 +22,7 @@ const categoryPhotos: Record<Category, string> = {
   Snacks: "photo-1541592106381-b31e9677c0e5",
   Beverages: "photo-1513558161293-cdaf765edfd7",
 };
-const categoryDescriptions: Record<Category, string> = {
+const categoryDescriptions: Record<BuiltInCategory, string> = {
   Breakfast: "Slow mornings, quick starts, and everything in between.",
   Lunch: "Bright, lovely things to look forward to at midday.",
   Dinner: "Comforting favourites and the meals that bring us together.",
@@ -42,6 +42,7 @@ function matchesSearch(recipe: Recipe, query: string) {
 
 function AppShell() {
   const book = useCookbook();
+  const availableCategories = [...CATEGORIES, ...(book.customCategories ?? []).map((category) => category.name)];
   const [mobileNav, setMobileNav] = useState(false);
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState("");
@@ -141,11 +142,11 @@ function AppShell() {
           {book.error && <div className="storage-alert" role="alert">{book.error}</div>}
           <Routes>
             <Route path="/" element={<Dashboard recipes={book.recipes} collections={book.collections} onFavorite={cardProps.onFavorite} onDelete={cardProps.onDelete} onCollection={cardProps.onCollection} />} />
-            <Route path="/recipes" element={<RecipesPage recipes={book.recipes} {...cardProps} />} />
-            <Route path="/recipes/new" element={<EditorPage onSave={book.saveRecipe} notify={showError} />} />
-            <Route path="/recipes/:recipeId/edit" element={<EditorPage recipes={book.recipes} onSave={book.saveRecipe} notify={showError} />} />
+            <Route path="/recipes" element={<RecipesPage recipes={book.recipes} categories={availableCategories} {...cardProps} />} />
+            <Route path="/recipes/new" element={<EditorPage categories={availableCategories} onSave={book.saveRecipe} notify={showError} />} />
+            <Route path="/recipes/:recipeId/edit" element={<EditorPage categories={availableCategories} recipes={book.recipes} onSave={book.saveRecipe} notify={showError} />} />
             <Route path="/recipes/:recipeId" element={<RecipeDetails recipes={book.recipes} onFavorite={cardProps.onFavorite} onEdit={() => {}} />} />
-            <Route path="/categories" element={<CategoriesPage recipes={book.recipes} />} />
+            <Route path="/categories" element={<CategoriesPage recipes={book.recipes} customCategories={book.customCategories ?? []} onSaveCategory={book.saveCategory} onDeleteCategory={book.deleteCategory} notify={showError} />} />
             <Route path="/favorites" element={<FavoritesPage recipes={book.recipes} {...cardProps} />} />
             <Route path="/collections" element={<CollectionsPage recipes={book.recipes} onSave={book.saveCollection} onDeleteCollection={book.deleteCollection} notify={showError} {...cardProps} />} />
             <Route path="/collections/:collectionId" element={<CollectionDetail recipes={book.recipes} onSave={book.saveCollection} onDeleteCollection={book.deleteCollection} notify={showError} {...cardProps} />} />
@@ -236,7 +237,7 @@ function StatCard({ label, value, note, icon }: { label: string; value: number; 
   return <div className="stat-card"><div className="stat-top"><span>{label}</span><span className="stat-icon">{icon}</span></div><b>{value.toString().padStart(2, "0")}</b><small>{note}</small></div>;
 }
 
-function RecipesPage({ recipes, collections, onFavorite, onDelete, onCollection }: { recipes: Recipe[]; collections: Collection[]; onFavorite: (recipe: Recipe) => void; onDelete: (recipe: Recipe) => void; onCollection: (collectionId: string, recipeId: string) => void }) {
+function RecipesPage({ recipes, categories, collections, onFavorite, onDelete, onCollection }: { recipes: Recipe[]; categories: Category[]; collections: Collection[]; onFavorite: (recipe: Recipe) => void; onDelete: (recipe: Recipe) => void; onCollection: (collectionId: string, recipeId: string) => void }) {
   const [params, setParams] = useSearchParams();
   const [layout, setLayout] = useState<"grid" | "list">("grid");
   const search = params.get("q") ?? "";
@@ -260,7 +261,7 @@ function RecipesPage({ recipes, collections, onFavorite, onDelete, onCollection 
     <PageHeading eyebrow="YOUR PERSONAL COOKBOOK" title="My recipes" description="Every good thing you've cooked, saved, or promised yourself you'd make again." action={<Link to="/recipes/new" className="button button-primary"><Plus size={16} /> New recipe</Link>} />
     <div className="library-toolbar">
       <div className="filter-fields">
-        <label className="filter-select"><span className="sr-only">Filter by category</span><select value={category} onChange={(event) => setFilter("category", event.target.value)}><option value="All">All categories</option>{CATEGORIES.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
+        <label className="filter-select"><span className="sr-only">Filter by category</span><select value={category} onChange={(event) => setFilter("category", event.target.value)}><option value="All">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select><ChevronDown size={14} /></label>
         <label className="filter-select"><span className="sr-only">Filter by difficulty</span><select value={difficulty} onChange={(event) => setFilter("difficulty", event.target.value)}><option value="All">Any difficulty</option><option>Easy</option><option>Medium</option><option>Hard</option></select><ChevronDown size={14} /></label>
         <label className="filter-select"><span className="sr-only">Filter by cooking time</span><select value={time} onChange={(event) => setFilter("time", event.target.value)}><option value="Any">Any cooking time</option><option>Under 30 min</option><option>30–60 min</option><option>Over 60 min</option></select><ChevronDown size={14} /></label>
       </div>
@@ -283,12 +284,61 @@ function FavoritesPage({ recipes, collections, onFavorite, onDelete, onCollectio
   </div>;
 }
 
-function CategoriesPage({ recipes }: { recipes: Recipe[] }) {
-  const navigate = useNavigate();
-  return <div className="listing-page"><PageHeading eyebrow="A LITTLE SOMETHING FOR EVERY MOOD" title="Browse by category" description="Find the right recipe for every mood, from everyday favourites to special-occasion dishes." />
-    <div className="categories-grid">{CATEGORIES.map((category, index) => {
+function CategoriesPage({ recipes, customCategories, onSaveCategory, onDeleteCategory, notify }: { recipes: Recipe[]; customCategories: CustomCategory[]; onSaveCategory: (category: CustomCategory) => Promise<boolean>; onDeleteCategory: (id: string) => Promise<boolean>; notify: (message: string) => void }) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState("");
+  const allNames = [...CATEGORIES, ...customCategories.map((category) => category.name)];
+  async function create(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const categoryName = name.trim();
+    if (!categoryName) return setError("Enter a category name.");
+    if (["All", "Any", ...allNames].some((item) => item.toLowerCase() === categoryName.toLowerCase())) return setError("That category name is reserved or already in use.");
+    const saved = await onSaveCategory({ id: crypto.randomUUID(), name: categoryName, createdAt: new Date().toISOString() });
+    if (saved) {
+      setName("");
+      setError("");
+      notify("Custom category created");
+    }
+  }
+  async function rename(category: CustomCategory) {
+    const nextName = window.prompt("Choose a new name for this category:", category.name);
+    if (nextName === null) return;
+    const categoryName = nextName.trim();
+    if (!categoryName) return setError("Enter a category name.");
+    if (["All", "Any", ...CATEGORIES, ...customCategories.filter((item) => item.id !== category.id).map((item) => item.name)].some((item) => item.toLowerCase() === categoryName.toLowerCase())) return setError("That category name is reserved or already in use.");
+    if (await onSaveCategory({ ...category, name: categoryName })) {
+      setError("");
+      notify("Category updated");
+    }
+  }
+  async function remove(category: CustomCategory) {
+    if (!window.confirm(`Delete “${category.name}”? Recipes in this category will be moved to Dinner.`)) return;
+    if (await onDeleteCategory(category.id)) notify("Category deleted; its recipes were moved to Dinner");
+  }
+  const categories = [
+    ...CATEGORIES.map((category) => ({ name: category, customCategory: undefined as CustomCategory | undefined })),
+    ...customCategories.map((category) => ({ name: category.name, customCategory: category })),
+  ];
+  return <div className="listing-page">
+    <PageHeading eyebrow="A LITTLE SOMETHING FOR EVERY MOOD" title="Browse by category" description="Explore the classics, find recipes for every mood—from everyday favourites to special-occasion dishes—and create your own categories to keep them together." />
+    <form className="create-collection create-category" onSubmit={(event) => void create(event)}>
+      <span className="create-collection-icon"><LayoutGrid size={20} /></span>
+      <label className="field">Create a custom category<input required maxLength={40} value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="e.g. Weeknight favourites" /></label>
+      <button className="button button-primary" type="submit"><Plus size={16} /> Add category</button>
+      {error && <span className="form-error" role="alert">{error}</span>}
+    </form>
+    <div className="categories-grid">{categories.map(({ name: category, customCategory }, index) => {
       const count = recipes.filter((recipe) => recipe.category === category).length;
-      return <motion.button type="button" whileHover={{ y: -4 }} className="category-card" key={category} onClick={() => navigate(`/recipes?category=${encodeURIComponent(category)}`)}><img src={imageUrl(categoryPhotos[category])} alt="" loading="lazy" /><span className="category-card-number">0{index + 1}</span><span className="category-card-shade" /><span className="category-card-content"><b>{category}</b><small>{categoryDescriptions[category]}</small><span className="category-card-count">{count} {count === 1 ? "recipe" : "recipes"} <ArrowRight size={15} /></span></span></motion.button>;
+      const builtIn = CATEGORIES.includes(category as BuiltInCategory);
+      const photo = categoryPhotos[builtIn ? category as BuiltInCategory : "Dinner"];
+      const description = builtIn ? categoryDescriptions[category as BuiltInCategory] : "A place for your own recipes and kitchen traditions.";
+      return <motion.article whileHover={{ y: -4 }} className="category-card" key={customCategory?.id ?? category}>
+        <img src={imageUrl(photo)} alt="" loading="lazy" />
+        <span className="category-card-number">{String(index + 1).padStart(2, "0")}</span>
+        <span className="category-card-shade" />
+        <Link to={`/recipes?category=${encodeURIComponent(category)}`} className="category-card-content"><b>{category}</b><small>{description}</small><span className="category-card-count">{count} {count === 1 ? "recipe" : "recipes"} <ArrowRight size={15} /></span></Link>
+        {customCategory && <div className="category-card-actions"><button className="icon-button" aria-label={`Rename ${category}`} onClick={() => void rename(customCategory)}><Pencil size={15} /></button><button className="icon-button delete-icon" aria-label={`Delete ${category}`} onClick={() => void remove(customCategory)}><Trash2 size={15} /></button></div>}
+      </motion.article>;
     })}</div>
   </div>;
 }
@@ -357,12 +407,12 @@ function CollectionDetail({ collections, recipes, onSave, onDeleteCollection, no
   </div>;
 }
 
-function EditorPage({ recipes = [], onSave, notify }: { recipes?: Recipe[]; onSave: (recipe: Recipe) => Promise<boolean>; notify: (message: string) => void }) {
+function EditorPage({ recipes = [], categories, onSave, notify }: { recipes?: Recipe[]; categories: Category[]; onSave: (recipe: Recipe) => Promise<boolean>; notify: (message: string) => void }) {
   const { recipeId } = useParams();
   const navigate = useNavigate();
   const recipe = recipeId ? recipes.find((item) => item.id === recipeId) : undefined;
   if (recipeId && !recipe) return <EmptyState title="Recipe not found" description="This recipe may have been removed from your cookbook." action={<Link to="/recipes" className="button button-quiet">Back to recipes</Link>} />;
-  return <RecipeForm recipe={recipe} onCancel={() => navigate(recipe ? `/recipes/${recipe.id}` : "/recipes")} onSave={async (savedRecipe) => {
+  return <RecipeForm categories={categories} recipe={recipe} onCancel={() => navigate(recipe ? `/recipes/${recipe.id}` : "/recipes")} onSave={async (savedRecipe) => {
     const saved = await onSave(savedRecipe);
     if (saved) {
       notify(recipe ? "Recipe updated" : "Recipe added to your cookbook");

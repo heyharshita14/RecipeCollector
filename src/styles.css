@@ -236,6 +236,9 @@ img { display: block; max-width: 100%; }
 .category-card-content > b { font-family: var(--display); font-size: 21px; font-weight: 600; }
 .category-card-content > small { max-width: 260px; margin-top: 5px; color: #d2d5da; font-size: 9px; line-height: 1.6; }
 .category-card-count { display: flex; align-items: center; gap: 6px; margin-top: 13px; color: var(--accent); font-size: 9px; font-weight: 700; }
+.category-card-actions { position: absolute; z-index: 2; top: 10px; right: 10px; display: flex; gap: 3px; }
+.category-card-actions .icon-button { border-color: #ffffff25; background: #101216c9; color: #f4f5f7; backdrop-filter: blur(8px); }
+.category-card-actions .icon-button:hover { border-color: var(--accent); color: var(--accent); }
 
 .create-collection { position: relative; display: grid; grid-template-columns: auto minmax(200px, 1fr) auto; align-items: end; gap: 14px; margin: 0 0 24px; padding: 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
 .create-collection-icon { display: grid; width: 42px; height: 42px; align-self: center; place-items: center; border: 1px solid #a99bfa30; border-radius: 11px; background: #a99bfa12; color: var(--lavender); }

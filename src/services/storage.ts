@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 import { INITIAL_SNAPSHOT } from "../data/sampleRecipes";
-import { CATEGORIES, DIFFICULTIES, type CookbookSnapshot } from "../types";
+import { CATEGORIES, DIFFICULTIES, type BuiltInCategory, type CookbookSnapshot } from "../types";
 
 const STORAGE_KEY = "recipe-collector-cookbook-v1";
 
@@ -22,10 +22,10 @@ function createLocalStorageService(): StorageService {
       }
       const value: unknown = JSON.parse(saved);
       if (!isSnapshot(value)) throw new Error("Saved cookbook data is invalid. Export or clear browser storage to recover.");
-      return value;
+      return normalizeSnapshot(value);
     },
     async save(snapshot) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshot));
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(normalizeSnapshot(snapshot)));
     },
     async uploadImage(file) {
       return await new Promise((resolve, reject) => {
@@ -68,11 +68,11 @@ function createSupabaseStorageService(client: SupabaseClient): StorageService {
         return INITIAL_SNAPSHOT;
       }
       if (!isSnapshot(data.data)) throw new Error("The Supabase cookbook record has an invalid format.");
-      return data.data;
+      return normalizeSnapshot(data.data);
     },
     async save(snapshot) {
       const id = await getUserId();
-      const { error } = await client.from("cookbook_state").upsert({ user_id: id, data: snapshot, updated_at: new Date().toISOString() });
+      const { error } = await client.from("cookbook_state").upsert({ user_id: id, data: normalizeSnapshot(snapshot), updated_at: new Date().toISOString() });
       if (error) throw new Error(`Could not save your Supabase cookbook: ${error.message}`);
     },
     async uploadImage(file) {
@@ -90,6 +90,19 @@ function createSupabaseStorageService(client: SupabaseClient): StorageService {
 export function isSnapshot(value: unknown): value is CookbookSnapshot {
   if (!value || typeof value !== "object") return false;
   const candidate = value as Partial<CookbookSnapshot>;
+  if (candidate.customCategories !== undefined && (!Array.isArray(candidate.customCategories)
+    || !candidate.customCategories.every((category) => category && typeof category.id === "string" && category.id.length > 0 && typeof category.name === "string" && category.name.trim().length > 0 && typeof category.createdAt === "string"))) return false;
+  const customCategories = candidate.customCategories ?? [];
+  const categoryNames = new Set(["all", "any", ...CATEGORIES.map((category) => category.toLowerCase())]);
+  const categoryIds = new Set<string>();
+  for (const category of customCategories) {
+    const normalizedName = category.name.trim().toLowerCase();
+    if (categoryNames.has(normalizedName) || categoryIds.has(category.id)) return false;
+    categoryNames.add(normalizedName);
+    categoryIds.add(category.id);
+  }
+  const validCategory = (category: unknown) => typeof category === "string"
+    && (CATEGORIES.includes(category as BuiltInCategory) || customCategories.some((customCategory) => customCategory.name === category));
   const validRecipe = (recipe: unknown) => {
     if (!recipe || typeof recipe !== "object") return false;
     const item = recipe as Partial<CookbookSnapshot["recipes"][number]>;
@@ -100,7 +113,7 @@ export function isSnapshot(value: unknown): value is CookbookSnapshot {
       && typeof item.prepTime === "number" && Number.isInteger(item.prepTime) && item.prepTime >= 0
       && typeof item.cookTime === "number" && Number.isInteger(item.cookTime) && item.cookTime >= 0
       && typeof item.servings === "number" && Number.isInteger(item.servings) && item.servings > 0
-      && CATEGORIES.includes(item.category as (typeof CATEGORIES)[number])
+      && validCategory(item.category)
       && DIFFICULTIES.includes(item.difficulty as (typeof DIFFICULTIES)[number])
       && Array.isArray(item.ingredients) && item.ingredients.every((ingredient) => ingredient && typeof ingredient.id === "string" && typeof ingredient.quantity === "string" && typeof ingredient.name === "string")
       && Array.isArray(item.instructions) && item.instructions.every((step) => step && typeof step.id === "string" && typeof step.instruction === "string")
@@ -116,6 +129,10 @@ export function isSnapshot(value: unknown): value is CookbookSnapshot {
     && candidate.collections.every((collection) => collection && typeof collection.id === "string" && typeof collection.name === "string" && typeof collection.createdAt === "string" && Array.isArray(collection.recipeIds) && collection.recipeIds.every((id) => typeof id === "string"))
     && !!candidate.settings
     && (candidate.settings.theme === "light" || candidate.settings.theme === "dark");
+}
+
+export function normalizeSnapshot(snapshot: CookbookSnapshot): CookbookSnapshot {
+  return { ...snapshot, customCategories: snapshot.customCategories ?? [] };
 }
 
 export const storage: StorageService = supabase ? createSupabaseStorageService(supabase) : createLocalStorageService();
