@@ -285,7 +285,7 @@ function FavoritesPage({ recipes, collections, onFavorite, onDelete, onCollectio
 
 function CategoriesPage({ recipes }: { recipes: Recipe[] }) {
   const navigate = useNavigate();
-  return <div className="listing-page"><PageHeading eyebrow="A LITTLE SOMETHING FOR EVERY MOOD" title="Browse by category" description="Follow your craving to whatever sounds good today." />
+  return <div className="listing-page"><PageHeading eyebrow="A LITTLE SOMETHING FOR EVERY MOOD" title="Browse by category" description="Find the right recipe for every mood, from everyday favourites to special-occasion dishes." />
     <div className="categories-grid">{CATEGORIES.map((category, index) => {
       const count = recipes.filter((recipe) => recipe.category === category).length;
       return <motion.button type="button" whileHover={{ y: -4 }} className="category-card" key={category} onClick={() => navigate(`/recipes?category=${encodeURIComponent(category)}`)}><img src={imageUrl(categoryPhotos[category])} alt="" loading="lazy" /><span className="category-card-number">0{index + 1}</span><span className="category-card-shade" /><span className="category-card-content"><b>{category}</b><small>{categoryDescriptions[category]}</small><span className="category-card-count">{count} {count === 1 ? "recipe" : "recipes"} <ArrowRight size={15} /></span></span></motion.button>;
