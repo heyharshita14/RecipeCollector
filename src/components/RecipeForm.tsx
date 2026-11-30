@@ -1,9 +1,10 @@
 import { ImagePlus, Plus, Trash2, X } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { storage } from "../services/storage";
-import { CATEGORIES, DIFFICULTIES, type Ingredient, type Recipe, type RecipeStep } from "../types";
+import { DIFFICULTIES, type Category, type Ingredient, type Recipe, type RecipeStep } from "../types";
 
 interface RecipeFormProps {
+  categories: Category[];
   recipe?: Recipe;
   onSave: (recipe: Recipe) => Promise<boolean>;
   onCancel: () => void;
@@ -12,7 +13,7 @@ interface RecipeFormProps {
 const newIngredient = (): Ingredient => ({ id: crypto.randomUUID(), quantity: "", name: "" });
 const newStep = (): RecipeStep => ({ id: crypto.randomUUID(), instruction: "" });
 
-export default function RecipeForm({ recipe, onSave, onCancel }: RecipeFormProps) {
+export default function RecipeForm({ categories, recipe, onSave, onCancel }: RecipeFormProps) {
   const [form, setForm] = useState(() => recipe ? {
     ...recipe,
     ingredients: recipe.ingredients.map((item) => ({ ...item })),
@@ -141,7 +142,7 @@ export default function RecipeForm({ recipe, onSave, onCancel }: RecipeFormProps
         <aside className="editor-aside">
           <section className="editor-section">
             <p className="eyebrow">THE DETAILS</p>
-            <label className="field">Category<select value={form.category} onChange={(event) => update("category", event.target.value as Recipe["category"])}>{CATEGORIES.map((category) => <option key={category}>{category}</option>)}</select></label>
+            <label className="field">Category<select value={form.category} onChange={(event) => update("category", event.target.value)}>{categories.map((category) => <option key={category}>{category}</option>)}</select></label>
             <label className="field">Difficulty<select value={form.difficulty} onChange={(event) => update("difficulty", event.target.value as Recipe["difficulty"])}>{DIFFICULTIES.map((difficulty) => <option key={difficulty}>{difficulty}</option>)}</select></label>
             <div className="field-row">
               <label className="field">Prep <span className="optional">min</span><input type="number" min={0} step={1} value={form.prepTime} onChange={(event) => update("prepTime", Number(event.target.value))} /></label>

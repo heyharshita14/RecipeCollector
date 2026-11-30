@@ -10,6 +10,7 @@ A dark, editorial digital cookbook for saving recipes worth remembering. Midnigh
 - Search across recipe titles, descriptions, categories, tags, and ingredients.
 - Combined category, difficulty, and cooking-time filters; sort by newest, name, or total time; grid and list layouts.
 - Personal collections with create, rename, delete, and recipe membership controls.
+- Built-in and custom recipe categories with create, rename, delete, recipe counts, and category assignment.
 - Category browser and dedicated favourites page.
 - Ingredient and cooking checklists, scalable ingredient quantities, and responsive print layout.
 - JSON export/import, theme preference, clear data, and sample reset.
@@ -82,7 +83,6 @@ React 18, TypeScript, Vite, Tailwind CSS, React Router, Framer Motion, Lucide Re
 
 ## Future improvements
 
-- Add custom recipe categories and richer category management.
 - Add optional cloud sync accounts and shared cookbooks.
 - Add meal planning and a weekly shopping list.
 - Add automated accessibility and browser interaction tests.

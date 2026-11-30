@@ -77,4 +77,5 @@ export const INITIAL_SNAPSHOT: CookbookSnapshot = {
   recipes: SAMPLE_RECIPES,
   collections: [],
   settings: { theme: "light" },
+  customCategories: [],
 };
